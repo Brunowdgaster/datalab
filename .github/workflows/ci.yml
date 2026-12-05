@@ -105,6 +105,25 @@ jobs:
           (cd "$HOME/ferramentas/mojo" && pixi install)
           "$HOME/ferramentas/mojo/.pixi/envs/default/bin/mojo" --version
 
+      - name: Maxima (o referencial EXATO, em racionais)
+        # Sem `-qq`: foi ele que escondeu, no p08, o apt abortando por um nome
+        # de pacote errado.
+        #
+        # `maxima --version` NAO e usado para conferir a instalacao: nesta
+        # distribuicao ele trava, porque o indice do sistema de ajuda nao foi
+        # gerado (`maxima-index-html.lisp: File does not exist`). Medido: a
+        # chamada ficou dez minutos sem retornar e teve de ser morta.
+        #
+        # Um `batch-string` minimo responde a pergunta que importa -- "o
+        # Maxima calcula?" -- em vez da que nao importa, "qual e a versao?".
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get install -y maxima
+          timeout 120 maxima --very-quiet \
+            --batch-string='print(1233/1400 = rat(1233/1400))$' 2>/dev/null \
+            | grep -q 1233 && echo "o Maxima calcula"
+
       - name: a suite, em modo exigente
         # P05_EXIGE=1 transforma "pulado" em FALHA: no CI, uma implementacao
         # ausente significa que a comparacao cobriu menos do que diz.

@@ -309,6 +309,107 @@ saber. Com dados bem-condicionados funciona. Com preditores correlacionados,
 que é o caso comum em dados reais, o resultado pode estar errado em dígitos
 significativos, **e a ferramenta não avisa**.
 
+## Maxima: o referencial exato, e o que ele revelou
+
+Tudo acima compara as treze implementações **entre si**. É a pergunta certa
+para *"elas concordam?"*, e o [`TOLERANCIA.md`](TOLERANCIA.md) explica por que
+tem de ser com tolerância declarada.
+
+**Mas concordância não é correção.**
+
+Se as treze compartilhassem um erro — a mesma fórmula mal condicionada, o
+mesmo sinal trocado — a concordância seria perfeita e o resultado, errado. O
+projeto não tinha como notar.
+
+O Maxima resolve o mesmo OLS em **racionais exatos**. Os dados são decimais
+exatos; lidos como frações, a solução fechada sai sem **um único
+arredondamento**:
+
+```
+b0     1233/1400
+b1     1149/1400
+b2     1709/1400
+r2     2043721/2043965
+sigma  (irracional) 0.08801154325446035508658199206462243338642
+```
+
+`1233/1400` é `0,880714285714285714…` — dízima de período `142857`, e nenhum
+`double` a representa.
+
+### O detalhe sem o qual isso não funcionaria: ler `4.1` como `41/10`
+
+`read_matrix` leria `4.1` como `double`, e `rationalize` daria o valor exato
+**daquele float** — que é `4,0999999999999996447…`, não `41/10`. O erro
+entraria **antes da primeira conta**, e o "exato" seria uma etiqueta falsa.
+
+Por isso `dec2rat` trabalha sobre a **string**: recorta no ponto, concatena os
+dígitos, divide por potência de dez. Conferido por sonda —
+`dec2rat("1000.001")` dá `1000001/1000`.
+
+### E o que é exato, e o que não é
+
+`beta`, `R²` e `SSE` saem como fração. **`sigma` não**: envolve raiz quadrada,
+e `sqrt(61/7875)` é irracional. O arquivo imprime `sigma2` como fração e
+`sigma` como `bfloat` de 40 dígitos, **e diz qual é qual** — chamar de "exato"
+um número que não é seria o tipo de rótulo que este portfólio persegue.
+
+### O achado: a escolha de algoritmo é invisível, até deixar de ser
+
+Com o eixo exato, dá para medir o erro **absoluto** de cada implementação, e as
+famílias se separam — mas **só num dos dois conjuntos**:
+
+| conjunto | pior QR/SVD | melhor eq. normais | fator |
+|---|---|---|---|
+| `bem` (κ ≈ 22) | 8,8e-15 | 6,6e-15 | **0,75** |
+| `mal` | 9,5e-09 | 3,4e-03 | **3,6 × 10⁵** |
+
+No caso bem-condicionado as duas famílias são **indistinguíveis** — as
+equações normais chegam a ser marginalmente *melhores*. No mal-condicionado
+são **360 000 vezes piores**.
+
+Formar `XᵗX` **eleva ao quadrado** o número de condição: o erro cresce com
+`κ²` em vez de `κ`. Invisível quando `κ` é pequeno, catastrófico quando não é.
+
+> É por isso que se usa equações normais impunemente — **até que, de repente,
+> não**. A suíte verifica as duas metades: que as famílias empatam no caso bem
+> e que se separam por ≥ 10⁴ no mal. Só a segunda passaria por um limiar
+> comum, e ela sozinha contaria a história errada.
+
+### A afirmação dos 40% sobreviveu a um teste mais forte
+
+A seção acima media o erro do SQL **contra o Python**. Contra o valor
+**verdadeiro**, ele é `4,005e-01`.
+
+Isso importa porque era uma possibilidade real que o Python estivesse errado e
+o SQL certo: comparar dois flutuantes não decide qual dos dois é o referencial.
+Agora decide. **O SQL não tem um único dígito correto** no caso
+mal-condicionado, e isso não é mais uma afirmação relativa.
+
+### E o `esperado/bem.json` guardado não era o valor verdadeiro
+
+| | guardado | exato | erro |
+|---|---|---|---|
+| `b0` | `0.8807142857142776` | `0.88071428571428571…` | **9,2e-15** |
+| `b1` | `0.820714285714286` | `0.82071428571428571…` | 3,5e-16 |
+| `b2` | `1.2207142857142852` | `1.22071428571428571…` | 4,2e-16 |
+
+O `b0` divergia no **13º dígito significativo** — erro de ponto flutuante
+acumulado pela implementação que gerou o arquivo. O número continua **dentro
+da tolerância declarada**, e o arquivo segue válido para o que ele serve. Mas
+agora o projeto sabe que a palavra "esperado" ali significa *"o que uma
+implementação de referência produziu"*, e **não** *"o valor certo"*.
+
+### O que o Maxima NÃO é aqui
+
+Não é a décima quarta implementação a comparar entre pares. Ele não está na
+tabela do `compara.py` e não deve estar: **é o eixo, não um ponto.**
+
+E não entra como tradução. O plano previa MATLAB, SAS, Stata e Wolfram como
+traduções do mesmo modelo; três são pagos e o quarto exige cadastro. O Maxima
+é o sistema de álgebra computacional livre — mas o que justifica a vaga é ele
+fazer a única coisa que nenhuma das outras nove consegue: **dar a resposta
+exata.**
+
 ## O que cada linguagem torna curto
 
 A tabela que explica por que são seis e não uma:

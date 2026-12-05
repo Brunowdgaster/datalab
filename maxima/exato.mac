@@ -1,0 +1,135 @@
+/* exato.mac -- o MESMO OLS, mas em aritmetica racional EXATA.
+ *
+ *     maxima --very-quiet --batch-string='CSV:"dados/bem.csv"$ batchload("maxima/exato.mac");'
+ *
+ * ## O papel de Maxima neste projeto, e por que ele nao e mais uma traducao
+ *
+ * O plano deste projeto previa MATLAB, SAS, Stata e Wolfram como "traducoes do
+ * mesmo modelo". Tres sao pagos e o quarto exige cadastro. O Maxima e o
+ * sistema de algebra computacional LIVRE, e e o substituto natural do
+ * Wolfram aqui.
+ *
+ * Mas ele nao entra como traducao. Ele entra porque faz a UNICA coisa que
+ * nenhuma das outras nove implementacoes consegue:
+ *
+ *     dar a resposta EXATA.
+ *
+ * O TOLERANCIA.md deste projeto explica, com razao, que comparar byte a byte
+ * seria desonesto: o OLS e resolvido em ponto flutuante de 64 bits, a soma
+ * nao e associativa, e cada BLAS soma numa ordem diferente. Entao o projeto
+ * compara com tolerancia declarada.
+ *
+ * O que faltava era o REFERENCIAL. Comparar implementacoes entre si responde
+ * "elas concordam?"; nenhuma delas responde "quem esta certo?". Se todas as
+ * nove compartilhassem um erro -- a mesma formula mal condicionada, o mesmo
+ * algoritmo ingenuo -- a concordancia seria perfeita e o resultado, errado.
+ *
+ * Os dados sao decimais exatos. Lidos como RACIONAIS, o OLS tem solucao
+ * fechada em fracoes, sem um unico arredondamento. Com ela, "concordam dentro
+ * de 1e-10" vira "cada uma esta a tanto do valor verdadeiro".
+ *
+ * ## O detalhe que faz isso funcionar: ler `4.1` como 41/10
+ *
+ * `read_matrix` leria `4.1` como float de 64 bits, e `rationalize` daria o
+ * valor EXATO DAQUELE FLOAT -- que nao e 41/10, e sim
+ * 4,0999999999999996447... O erro entraria antes da primeira conta.
+ *
+ * Por isso `dec2rat` trabalha sobre a STRING: recorta no ponto, concatena os
+ * digitos e divide por uma potencia de dez. Verificado por sonda:
+ * `dec2rat("1000.001")` da 1000001/1000.
+ *
+ * ## O que e racional e o que nao e
+ *
+ * `beta`, `R2` e `SSE` sao racionais exatos: saem como fracao.
+ *
+ * `sigma` NAO e. Ele envolve uma raiz quadrada, e `sqrt(SSE/gl)` e
+ * irracional. O arquivo imprime `sigma2` como fracao exata e `sigma` como
+ * bfloat de 40 digitos -- porque chamar de "exato" um numero que nao e seria
+ * o tipo de rotulo que este portfolio persegue.
+ */
+
+display2d : false $
+ratprint : false $
+fpprec   : 40 $
+
+load(stringproc) $
+
+/* "4.1" -> 41/10, sem passar por float em momento nenhum. */
+dec2rat(s) := block([neg, p, ip, fp, v],
+  neg : false,
+  if slength(s) > 0 and charat(s, 1) = "-" then (
+    neg : true,
+    s : substring(s, 2)
+  ),
+  p : ssearch(".", s),
+  if p = false then v : parse_string(s)
+  else (
+    ip : substring(s, 1, p),
+    fp : substring(s, p + 1),
+    v : parse_string(sconcat(ip, fp)) / 10^slength(fp)
+  ),
+  if neg then -v else v
+) $
+
+/* Le o CSV como racionais. A primeira linha e cabecalho e e descartada. */
+le_csv(caminho) := block([f, linha, linhas, campos],
+  f : openr(caminho),
+  linhas : [],
+  linha : readline(f),            /* cabecalho */
+  linha : readline(f),
+  while linha # false do (
+    if slength(linha) > 0 then (
+      campos : split(linha, ","),
+      linhas : endcons(map(dec2rat, campos), linhas)
+    ),
+    linha : readline(f)
+  ),
+  close(f),
+  linhas
+) $
+
+tabela : le_csv(CSV) $
+n      : length(tabela) $
+
+/* X com coluna de intercepto, y como vetor coluna. */
+X : apply(matrix, map(lambda([r], cons(1, [r[1], r[2]])), tabela)) $
+y : apply(matrix, map(lambda([r], [r[3]]), tabela)) $
+
+p  : 3 $                          /* intercepto + 2 regressores */
+gl : n - p $
+
+/* Equacoes normais, resolvidas em fracao. `invert` sobre matriz racional e
+ * exato -- nao ha pivotamento numerico a escolher, porque nao ha erro para
+ * controlar. */
+XtX  : transpose(X) . X $
+beta : invert(XtX) . transpose(X) . y $
+
+res  : y - X . beta $
+/* SSE como SOMA, e nao como `(transpose(res) . res)[1][1]`.
+ *
+ * A primeira versao usava a forma matricial e imprimia `(61/875)[1][1]`: o
+ * Maxima ja havia reduzido o produto 1x1 a um escalar, e indexar um escalar
+ * nao da erro -- produz uma expressao nao avaliada que SE PARECE com o valor
+ * certo. O numero correto estava la dentro, cercado de sintaxe morta, e
+ * contaminou o R2 em seguida.
+ *
+ * Somar os quadrados linha a linha nao depende de o produto virar matriz ou
+ * escalar. */
+SSE  : apply("+", makelist(res[i][1]^2, i, 1, n)) $
+ybar : apply("+", map(lambda([r], r[3]), tabela)) / n $
+SST  : apply("+", map(lambda([r], (r[3] - ybar)^2), tabela)) $
+R2   : 1 - SSE/SST $
+sigma2 : SSE / gl $
+
+printf(true, "n|~a~%", n) $
+printf(true, "gl|~a~%", gl) $
+for i : 1 thru p do
+  printf(true, "beta~a_exato|~a~%", i - 1, beta[i][1]) $
+for i : 1 thru p do
+  printf(true, "beta~a_bfloat|~a~%", i - 1, bfloat(beta[i][1])) $
+printf(true, "sse_exato|~a~%", SSE) $
+printf(true, "r2_exato|~a~%", R2) $
+printf(true, "r2_bfloat|~a~%", bfloat(R2)) $
+printf(true, "sigma2_exato|~a~%", sigma2) $
+/* sigma NAO e racional: envolve raiz quadrada. Sai como bfloat, e dito. */
+printf(true, "sigma_bfloat|~a~%", bfloat(sqrt(sigma2))) $

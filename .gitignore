@@ -4,3 +4,4 @@ fortran/*.mod
 *.sqlite
 __pycache__/
 *.py[cod]
+build/

@@ -21,6 +21,14 @@ set -uo pipefail
 
 cd "$(dirname "$0")"
 
+# A secao do maxima escreve em `build/`. Criar aqui, e nao la, porque esta
+# exata falha acabou de acontecer no p13: o diretorio e ignorado pelo git,
+# existia na minha maquina de trabalho anterior, e a suite dependia disso
+# sem que desse para notar. Num checkout limpo o redirecionamento falha com
+# `No such file or directory`, que nao diz que o problema e o diretorio -- e
+# o passo parece acusar a ferramenta.
+mkdir -p build
+
 OK=0
 FALHOU=0
 PULADO=0
@@ -286,6 +294,97 @@ PY
     fi
 fi
 
+# ---------------------------------------------------------------------------
+secao 'maxima/ — o referencial EXATO, e o que ele revela'
+
+# Tudo acima compara as implementacoes ENTRE SI. E a pergunta certa para
+# "elas concordam?", e o TOLERANCIA.md explica por que tem de ser com
+# tolerancia declarada.
+#
+# Mas concordancia nao e correcao. Se as treze compartilhassem um erro, a
+# concordancia seria perfeita e o resultado, errado -- e este projeto nao
+# tinha como notar.
+#
+# O Maxima resolve o mesmo OLS em racionais EXATOS. Os dados sao decimais
+# exatos, lidos como fracoes, e a solucao fechada sai sem um unico
+# arredondamento. Com esse eixo, "concordam dentro de 1e-10" vira "cada uma
+# esta a tanto do valor verdadeiro".
+if ! command -v maxima > /dev/null 2>&1; then
+    pula 'maxima não instalado — o referencial exato não foi medido'
+else
+    EXATO_BEM=build/exato_bem.txt
+    EXATO_MAL=build/exato_mal.txt
+
+    if timeout 1800 python3 contra_exato.py bem > "$EXATO_BEM" 2>&1; then
+        passa 'o Maxima resolve o caso bem em aritmética racional exata'
+    else
+        falha 'o referencial exato falhou no caso bem'
+        tail -4 "$EXATO_BEM" | sed 's/^/        /'
+    fi
+
+    # A fracao exata, conferida. `1233/1400` nao e um numero que eu escolhi:
+    # e o que sai das equacoes normais em aritmetica racional, e ele tem de
+    # continuar saindo.
+    if grep -q 'b0     1233/1400' "$EXATO_BEM"; then
+        passa 'b0 exato = 1233/1400 (= 0,880714285714285714…, dízima de período 142857)'
+    else
+        falha 'o b0 exato mudou — os dados ou o modelo não são mais os mesmos'
+        grep -m1 'b0' "$EXATO_BEM" | sed 's/^/        /'
+    fi
+
+    # TODAS dentro de 1e-13 da VERDADE no caso bem condicionado. E um limiar
+    # sobre erro ABSOLUTO contra o valor certo, e nao sobre divergencia mutua.
+    pior=$(grep -m1 '^pior de todas:' "$EXATO_BEM" | sed 's/.*, //')
+    if [ -n "$pior" ] && awk -v p="$pior" 'BEGIN{exit !(p+0 <= 1e-13)}'; then
+        passa "no caso bem, a PIOR das treze está a $pior do valor verdadeiro"
+    else
+        falha "no caso bem alguma implementação se afastou do exato: $pior"
+    fi
+
+    if timeout 1800 python3 contra_exato.py mal > "$EXATO_MAL" 2>&1; then
+        passa 'o Maxima resolve o caso mal-condicionado em racionais exatos'
+    else
+        falha 'o referencial exato falhou no caso mal'
+        tail -4 "$EXATO_MAL" | sed 's/^/        /'
+    fi
+
+    # O ACHADO. A separacao entre as familias de algoritmo depende do
+    # condicionamento, e as duas metades da afirmacao sao verificadas:
+    #
+    #   bem  -> as familias sao INDISTINGUIVEIS (fator perto de 1)
+    #   mal  -> as equacoes normais sao ordens de magnitude piores
+    #
+    # Essa dependencia e o conteudo. As equacoes normais formam XtX, o que
+    # eleva ao QUADRADO o numero de condicao -- invisivel quando kappa e
+    # pequeno, catastrofico quando nao e. E por isso que se usa equacoes
+    # normais impunemente ate que, de repente, nao.
+    f_bem=$(grep -m1 '^  fator|' "$EXATO_BEM" | cut -d'|' -f2)
+    f_mal=$(grep -m1 '^  fator|' "$EXATO_MAL" | cut -d'|' -f2)
+
+    if [ -n "$f_bem" ] && awk -v f="$f_bem" 'BEGIN{exit !(f+0 >= 0.1 && f+0 <= 10)}'; then
+        passa "no caso bem as duas famílias são indistinguíveis (fator $f_bem)"
+    else
+        falha "no caso bem as famílias deveriam empatar, e o fator foi $f_bem"
+    fi
+
+    if [ -n "$f_mal" ] && awk -v f="$f_mal" 'BEGIN{exit !(f+0 >= 1e4)}'; then
+        passa "no caso mal as equações normais são ${f_mal}× piores que QR/SVD"
+        echo '        Medido contra o valor VERDADEIRO, nao entre implementacoes:'
+        echo '        formar XtX eleva ao QUADRADO o numero de condicao.'
+    else
+        falha "no caso mal a separação entre famílias foi só $f_mal"
+    fi
+
+    # O SQL com Cramer, em numero absoluto. O README ja dizia que ele erra;
+    # com o exato da para dizer QUANTO -- e "40%" e uma afirmacao de outra
+    # natureza que "divergiu".
+    sqlerr=$(grep -m1 '^  sql ' "$EXATO_MAL" | awk '{print $2}')
+    if [ -n "$sqlerr" ] && awk -v e="$sqlerr" 'BEGIN{exit !(e+0 >= 0.01)}'; then
+        passa "no caso mal o SQL (Cramer) erra $sqlerr — nenhum dígito correto"
+    else
+        falha "o erro do SQL no caso mal não foi medido: $sqlerr"
+    fi
+fi
 # ---------------------------------------------------------------------------
 secao 'a referência gravada está em dia?'
 
