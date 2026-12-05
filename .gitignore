@@ -5,3 +5,18 @@ fortran/*.mod
 __pycache__/
 *.py[cod]
 build/
+
+# Cache de build do scala-cli/bloop.
+#
+# Havia 16 arquivos disto VERSIONADOS: .class, .tasty e internos do bloop, em
+# diretorios com hash especifico desta maquina (scala_1e8fce18df-6670b65292).
+#
+# Sao bytecode num repositorio cuja premissa e comparar CODIGO-FONTE, e com
+# nomes que nunca casariam em outra maquina. O proprio portfolio argumenta
+# contra isso em ports/racket/roda.sh e ports/clojure/roda.sh do p02 -- eu
+# escrevi o argumento em dois lugares e o violei aqui.
+#
+# Nada referencia estes arquivos: o scala-cli os regenera.
+.scala-build/
+scala/.scala-build/
+*.tasty
