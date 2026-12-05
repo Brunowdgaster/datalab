@@ -1,5 +1,72 @@
 # datalab — o mesmo modelo, e o que o algoritmo custa
 
+<!-- APRESENTACAO: gerado por p12-toolbelt/lua/apresenta.lua -->
+
+## Sobre este repositório
+
+Este é **um de catorze repositórios** de um portfólio cuja finalidade é demonstrar
+domínio do **maior número possível de linguagens de programação** — hoje
+**102 linguagens distintas**, e cada uma **verificada por execução**, não
+por aparecer numa lista.
+
+O que isso quer dizer, concretamente: nenhuma linguagem entra na contagem
+por ter um arquivo no repositório. Ela entra quando existe uma suíte que a
+**roda** e compara o resultado com uma referência independente — e quando
+essa suíte passa na integração contínua, numa máquina limpa. São
+**121 de 132** itens feitos no conjunto.
+
+O índice — o plano dos catorze projetos, o ambiente completo e a contagem
+auditável — está em
+**[poliglota](https://github.com/Brunowdgaster/poliglota)**.
+
+### As dez linguagens deste projeto
+
+- **Fortran**
+- **Julia**
+- **Maxima**
+- **Mojo**
+- **Octave**
+- **Python**
+- **R**
+- **SQL**
+- **Scala**
+- **hansl**
+
+### As ferramentas usadas, e por quê
+
+O mesmo modelo estatístico em várias linguagens, e **o que o algoritmo
+custa**. As ferramentas cobrem culturas distintas de computação numérica:
+Julia (`julia-actions/setup-julia`), R, Python científico, Scala/Spark,
+`maxima` para álgebra **simbólica** — que resolve exatamente o que as outras
+resolvem por aproximação — e `octave`, dialeto livre de MATLAB.
+
+A escolha do Maxima é o ponto: ter uma resposta **exata** ao lado das
+numéricas transforma "o resultado está certo" de opinião em comparação.
+
+Toda ferramenta instalada para este portfólio está registrada no
+**[AMBIENTE.md](https://github.com/Brunowdgaster/poliglota/blob/main/AMBIENTE.md)**
+do índice — com versão, tamanho em disco, **o comando que a desinstala**
+e o motivo de ela existir. **Nada foi pago**: a regra declarada do
+portfólio é usar apenas o que é gratuito e sem cadastro.
+
+### Como foi desenvolvido
+
+Não basta o modelo dar o mesmo número: o projeto mede **o custo** — tempo e
+memória — porque é isso que decide se um método serve fora do exemplo de
+brinquedo.
+
+E a comparação tem uma terceira voz deliberada: quando duas implementações
+numéricas concordam, elas podem estar erradas juntas. O resultado simbólico
+do Maxima não tem como errar do mesmo jeito.
+
+O método é o mesmo nos catorze repositórios: **a afirmação
+vem sempre com o comando que a verifica**. Quando uma ferramenta falta, a
+suíte diz `pulado` em vez de passar em silêncio — e a variável de
+ambiente **`P05_EXIGE=1`** transforma pulo em falha, que é o modo que a
+integração contínua usa. *Verde porque a ferramenta faltou* não é verde.
+
+<!-- FIM APRESENTACAO -->
+
 Uma regressão linear por mínimos quadrados, implementada em **Python, R,
 Octave, Fortran, hansl e SQL** — sete implementações, porque o Fortran traz
 duas — sobre o mesmo conjunto de dados, comparadas com **tolerância
