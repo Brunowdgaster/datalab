@@ -119,7 +119,18 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y maxima < /dev/null
+          # `maxima-share` e NOMEADO de proposito, e nao herdado.
+          #
+          # O maxima o lista em Recommends, nao em Depends. Com
+          # --no-install-recommends ele deixa de vir, e `maxima/exato.mac`
+          # faz `load(stringproc)` para ler o CSV -- pacote que mora
+          # exatamente no maxima-share. A suite caiu com 7 falhas, todas
+          # a jusante de "o referencial exato falhou".
+          #
+          # A dependencia sempre existiu; o que mudou e que agora esta
+          # ESCRITA. Depender de um Recommends e depender de uma decisao
+          # de empacotamento de terceiros que ninguem prometeu manter.
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y maxima maxima-share < /dev/null
           timeout 120 maxima --very-quiet \
             --batch-string='print(1233/1400 = rat(1233/1400))$' 2>/dev/null \
             | grep -q 1233 && echo "o Maxima calcula"
