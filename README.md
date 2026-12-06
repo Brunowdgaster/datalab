@@ -4,10 +4,30 @@
 
 ## Sobre este repositório — **P05 de 14**
 
-Este é o **projeto P05 — `datalab`**, o quinto de **catorze** repositórios de um
-portfólio cuja finalidade é demonstrar domínio do **maior número possível
-de linguagens de programação** — hoje **102 linguagens distintas**, e cada
+### O que este projeto faz
+
+**Traçar a linha que melhor passa por uma nuvem de pontos.**
+
+É a ferramenta mais básica de análise de dados: você tem medições espalhadas e
+quer a tendência. Isso se chama **regressão linear**, e está por baixo de
+previsão de vendas, de preço de imóvel e de quase todo gráfico com uma seta.
+
+Aqui a mesma conta é feita em várias linguagens — das usadas por estatísticos
+às usadas em engenharia — e o projeto confere duas coisas: se todas chegam ao
+mesmo número, e **quanto cada uma custa** em tempo e memória.
+
+A segunda pergunta é a que costuma ser ignorada, e é a que decide se um método
+serve fora do exemplo de brinquedo.
+
+### Por que ele existe
+
+Este é o **projeto P05 — `datalab`**, o quinto de **catorze projetos** de um portfólio
+cuja finalidade é demonstrar domínio do **maior número possível de
+linguagens de programação** — hoje **102 linguagens distintas**, e cada
 uma **verificada por execução**, não por aparecer numa lista.
+
+São catorze projetos em **quinze repositórios**: o décimo quinto é o **índice**, que guarda o
+plano, o ambiente e a contagem do conjunto — e não é um projeto.
 
 O que isso quer dizer, concretamente: nenhuma linguagem entra na contagem
 por ter um arquivo no repositório. Ela entra quando existe uma suíte que a
